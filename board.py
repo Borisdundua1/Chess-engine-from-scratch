@@ -1,0 +1,175 @@
+# BITBOARDS
+bitboards = {
+    "wP": 0x000000000000FF00,
+    "wN": 0x0000000000000042,
+    "wB": 0x0000000000000024,
+    "wR": 0x0000000000000081,
+    "wQ": 0x0000000000000008,
+    "wK": 0x0000000000000010,
+    "bP": 0x00FF000000000000,
+    "bN": 0x4200000000000000,
+    "bB": 0x2400000000000000,
+    "bR": 0x8100000000000000,
+    "bQ": 0x0800000000000000,
+    "bK": 0x1000000000000000,
+}
+
+white_to_move = True
+en_passant_square = None
+
+
+def piece_at(sq):
+    for name, bitboard in bitboards.items():
+        if (bitboard >> sq) & 1:
+            return name
+    return None
+
+
+def color_at(sq):
+    piece = piece_at(sq)
+    if piece is None or sq is None:
+        return None
+    return piece[0]
+
+
+def move_piece(from_sq, to_sq):
+    global white_to_move, en_passant_square
+
+    moving = piece_at(from_sq)
+    captured = piece_at(to_sq)
+    if moving is None:
+        return
+
+    is_ep_capture = moving[1] == "P" and to_sq == en_passant_square and captured is None
+
+    if is_ep_capture:
+        if color_at(from_sq) == "w":
+            bitboards["bP"] &= ~(1 << (to_sq - 8))
+        elif color_at(from_sq) == "b":
+            bitboards["wP"] &= ~(1 << (to_sq + 8))
+
+    en_passant_square = None
+
+    if captured is not None:
+        bitboards[captured] = bitboards[captured] & ~(1 << to_sq)
+
+    if moving[1] == "P" and abs(to_sq - from_sq) == 16:
+        if color_at(from_sq) == "w":
+            en_passant_square = from_sq + 8
+        elif color_at(from_sq) == "b":
+            en_passant_square = from_sq - 8
+
+    bitboards[moving] = bitboards[moving] & ~(1 << from_sq)
+    bitboards[moving] = bitboards[moving] | (1 << to_sq)
+
+    white_to_move = not white_to_move
+
+
+def colored_pieces(color):
+    result = 0
+    for name, bitboard in bitboards.items():
+        if name[0] == color:
+            result = result | bitboard
+    return result
+
+
+def knight_attacks(knight):
+    not_h_file = 0xFEFEFEFEFEFEFEFE
+    not_gh_file = 0xFCFCFCFCFCFCFCFC
+    not_a_file = 0x7F7F7F7F7F7F7F7F
+    not_ab_file = 0x3F3F3F3F3F3F3F3F
+
+    attacks = 0
+    attacks |= knight << 10 & not_gh_file  # (+1, +2)
+    attacks |= knight << 6 & not_ab_file  # (+1, -2)
+    attacks |= knight << 17 & not_h_file  # (+2, +1)
+    attacks |= knight << 15 & not_a_file  # (+2, -1)
+    attacks |= knight >> 6 & not_gh_file  # (+1, -2)
+    attacks |= knight >> 10 & not_ab_file  # (+1, +2)
+    attacks |= knight >> 15 & not_h_file  # (+2, -1)
+    attacks |= knight >> 17 & not_a_file  # (+2, +1)
+
+    return attacks & 0xFFFFFFFFFFFFFFFF
+
+
+def king_attacks(king):
+    not_a_file = 0xFEFEFEFEFEFEFEFE
+    not_h_file = 0x7F7F7F7F7F7F7F7F
+
+    attacks = 0
+    attacks |= (king << 9) & not_a_file  # left
+    attacks |= (king << 7) & not_h_file  # right
+    attacks |= king << 8  # up
+    attacks |= (king << 1) & not_a_file  # left
+    attacks |= (king >> 1) & not_h_file  # right
+    attacks |= (king >> 7) & not_a_file  # left
+    attacks |= (king >> 9) & not_h_file  # right
+    attacks |= king >> 8  # down
+
+    return attacks & 0xFFFFFFFFFFFFFFFF
+
+
+def pawn_attacks(pawn, color, occupied, enemy, ep_bit):
+    not_a_file = 0xFEFEFEFEFEFEFEFE
+    not_h_file = 0x7F7F7F7F7F7F7F7F
+    rank_2 = 0x000000000000FF00
+    rank_7 = 0x00FF000000000000
+
+    attacks = 0
+    if color == "w" and (pawn & rank_2 == pawn):
+        if pawn << 8 & (enemy | occupied):
+            pass
+        else:
+            attacks |= (pawn << 8) & ~occupied & ~enemy
+            attacks |= (pawn << 16) & ~occupied & ~enemy
+    elif color == "b" and (pawn & rank_7 == pawn):
+        if pawn >> 8 & (enemy | occupied):
+            pass
+        else:
+            attacks |= (pawn >> 8) & ~occupied & ~enemy
+            attacks |= (pawn >> 16) & ~occupied & ~enemy
+    else:
+        if color == "w":
+            attacks |= (pawn << 8) & ~occupied & ~enemy
+        elif color == "b":
+            attacks |= (pawn >> 8) & ~occupied & ~enemy
+
+    if color == "w":
+        attacks |= (pawn << 7) & (enemy | ep_bit) & not_h_file
+        attacks |= (pawn << 9) & (enemy | ep_bit) & not_a_file
+    else:
+        attacks |= (pawn >> 7) & (enemy | ep_bit) & not_a_file
+        attacks |= (pawn >> 9) & (enemy | ep_bit) & not_h_file
+
+    return attacks & 0xFFFFFFFFFFFFFFFF
+
+
+def is_valid_move(from_sq, to_sq):
+    piece = piece_at(from_sq)
+    if piece is None:
+        return False
+
+    global en_passant_square
+    ep_bit = 0 if en_passant_square is None else (1 << en_passant_square)
+    own = colored_pieces(piece[0])  # stores a bitboard of every piece of same color
+    enemy_color = "w" if color_at(from_sq) == "b" else "b"
+    enemy = colored_pieces(enemy_color)
+
+    if piece[1] == "N":
+        targets = knight_attacks(1 << from_sq) & ~own
+        return (targets >> to_sq) & 1 == 1
+
+    if piece[1] == "K":
+        targets = king_attacks(1 << from_sq) & ~own
+        return (targets >> to_sq) & 1 == 1
+
+    if piece[1] == "P":
+        pawn_color = color_at(from_sq)
+        targets = pawn_attacks(1 << from_sq, pawn_color, own, enemy, ep_bit) & ~own
+        return (targets >> to_sq) & 1 == 1
+    return True
+
+
+"""
+Highlight the attack squares and do the pawn promotions
+"""

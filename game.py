@@ -1,0 +1,77 @@
+import pygame
+import board
+import render
+
+clock = pygame.time.Clock()
+dt = 0
+
+selected_square = None
+moving_piece = None
+
+running = True
+while running:
+    # poll for events
+    # pygame.QUIT event means the user clicked X to close your window
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            running = False
+
+        # Handle square selection and clicks
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            sq = render.square_at_pixel(*event.pos)
+
+            if sq is None:  # if it is clicked outside of the board
+                selected_square = None
+                moving_piece = None
+                continue
+
+            clicked_piece = board.piece_at(
+                sq
+            )  # stores the string of the selected piece
+
+            if sq == selected_square:
+                selected_square = None
+                moving_piece = None
+            elif (
+                moving_piece is None
+            ):  # even if it is not moving piece it gets highlighted
+                selected_square = sq if clicked_piece is not None else None
+
+                side_to_move = "w" if board.white_to_move else "b"
+                if clicked_piece is not None and board.color_at(sq) == side_to_move:
+                    moving_piece = sq
+
+            elif clicked_piece is not None and board.color_at(sq) == board.color_at(
+                moving_piece
+            ):
+                selected_square = sq
+                moving_piece = sq
+            else:
+                if board.is_valid_move(moving_piece, sq):
+                    board.move_piece(moving_piece, sq)
+                    selected_square = None
+                    moving_piece = None
+                else:
+                    selected_square = None
+                    moving_piece = None
+
+    # store the square which is being hovered on by the mouse. hover_sq = None if mouse is off board
+    hover_sq = render.square_at_pixel(*pygame.mouse.get_pos())
+
+    # Draw the board
+    render.draw_board(selected_square, hover_sq)
+
+    # Draw the pieces
+    render.draw_pieces()
+
+    # flip() the display to put your work on screen
+    pygame.display.flip()
+
+    # limits FPS to 60
+    # dt is delta time in seconds, used for framerate-
+    # independent physics.
+    dt = clock.tick(60) / 1000
+
+pygame.quit()
