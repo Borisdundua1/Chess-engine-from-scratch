@@ -5,8 +5,24 @@ import render
 clock = pygame.time.Clock()
 dt = 0
 
+# Source - https://stackoverflow.com/a/20842987
+# Posted by Bartlomiej Lewandowski, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-11-23, License - CC BY-SA 4.0
+pygame.font.init()
+my_font = pygame.font.SysFont("Comic Sans MS", 60)
+text_surface = my_font.render("Promote: Press Q / R / B / N", False, (255, 255, 255))
+
 selected_square = None
 moving_piece = None
+pending_promotion = None
+
+PROMOTION_KEYS = {  # NEW
+    pygame.K_q: "Q",
+    pygame.K_r: "R",
+    pygame.K_b: "B",
+    pygame.K_n: "N",
+}
+
 
 running = True
 while running:
@@ -17,6 +33,15 @@ while running:
             running = False
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             running = False
+
+        if pending_promotion is not None:
+            if event.type == pygame.KEYDOWN and event.key in PROMOTION_KEYS:
+                from_sq, to_sq = pending_promotion
+                board.move_piece(from_sq, to_sq, PROMOTION_KEYS[event.key])
+                pending_promotion = None
+                selected_square = None
+                moving_piece = None
+            continue
 
         # Handle square selection and clicks
         if event.type == pygame.MOUSEBUTTONDOWN:
@@ -50,9 +75,13 @@ while running:
                 moving_piece = sq
             else:
                 if board.is_valid_move(moving_piece, sq):
-                    board.move_piece(moving_piece, sq)
-                    selected_square = None
-                    moving_piece = None
+                    if board.is_promotion_move(moving_piece, sq):
+                        pending_promotion = (moving_piece, sq)
+                        print("Promote: press Q / R / B / N")
+                    else:
+                        board.move_piece(moving_piece, sq)
+                        selected_square = None
+                        moving_piece = None
                 else:
                     selected_square = None
                     moving_piece = None
@@ -65,6 +94,11 @@ while running:
 
     # Draw the pieces
     render.draw_pieces()
+
+    if pending_promotion is not None:
+        render.screen.blit(
+            text_surface, (render.offset_x, render.offset_y + render.board_size + 10)
+        )
 
     # flip() the display to put your work on screen
     pygame.display.flip()

@@ -32,7 +32,7 @@ def color_at(sq):
     return piece[0]
 
 
-def move_piece(from_sq, to_sq):
+def move_piece(from_sq, to_sq, promotion="Q"):
     global white_to_move, en_passant_square
 
     moving = piece_at(from_sq)
@@ -62,7 +62,25 @@ def move_piece(from_sq, to_sq):
     bitboards[moving] = bitboards[moving] & ~(1 << from_sq)
     bitboards[moving] = bitboards[moving] | (1 << to_sq)
 
+    if moving[1] == "P":
+        last_rank = 7 if moving[0] == "w" else 0
+        if to_sq // 8 == last_rank:
+            bitboards[moving] &= ~(1 << to_sq)
+            bitboards[moving[0] + promotion] |= 1 << to_sq
+
     white_to_move = not white_to_move
+
+
+def is_promotion_move(from_sq, to_sq):
+    piece = piece_at(from_sq)
+    if piece is None or piece[1] != "P":
+        return False
+    last_rank = 7 if piece[0] == "w" else 0
+    return to_sq // 8 == last_rank
+
+
+def turn_color():
+    return "w" if white_to_move else "b"
 
 
 def colored_pieces(color):
@@ -171,5 +189,5 @@ def is_valid_move(from_sq, to_sq):
 
 
 """
-Highlight the attack squares and do the pawn promotions
+Highlight the attack squares
 """
