@@ -123,8 +123,8 @@ def draw_attack_squares(selected_square):
         ):
             file = sq % 8
             row = 7 - sq // 8
-            square_center_x = offset_x + file * square_size + (square_size / 2)
-            square_center_y = offset_y + row * square_size + (square_size / 2)
+            square_center_x = offset_x + file * square_size + (square_size // 2)
+            square_center_y = offset_y + row * square_size + (square_size // 2)
 
             if (file + row) % 2 == 1:
                 color = (104, 134, 74)
