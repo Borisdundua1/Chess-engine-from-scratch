@@ -185,6 +185,7 @@ def is_valid_move(from_sq, to_sq):
         pawn_color = color_at(from_sq)
         targets = pawn_attacks(1 << from_sq, pawn_color, own, enemy, ep_bit) & ~own
         return (targets >> to_sq) & 1 == 1
+
     return True
 
 

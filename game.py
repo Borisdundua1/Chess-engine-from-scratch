@@ -92,9 +92,13 @@ while running:
     # Draw the board
     render.draw_board(selected_square, hover_sq)
 
+    # highlight the square we can attack with a selected piece
+    render.draw_attack_squares(selected_square)
+
     # Draw the pieces
     render.draw_pieces()
 
+    # if we need to promote, ,display text
     if pending_promotion is not None:
         render.screen.blit(
             text_surface, (render.offset_x, render.offset_y + render.board_size + 10)

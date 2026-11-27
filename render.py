@@ -109,3 +109,40 @@ def draw_pieces():
                     piece_images[name],
                     (square_corner_x, square_corner_y),
                 )
+
+
+def draw_attack_squares(selected_square):
+    if selected_square is None:
+        return
+    border_width = square_size // 10
+
+    for sq in range(64):
+        if (
+            board.is_valid_move(selected_square, sq)
+            and board.color_at(selected_square) == board.turn_color()
+        ):
+            file = sq % 8
+            row = 7 - sq // 8
+            square_center_x = offset_x + file * square_size + (square_size / 2)
+            square_center_y = offset_y + row * square_size + (square_size / 2)
+
+            if (file + row) % 2 == 1:
+                color = (104, 134, 74)
+            else:
+                color = (212, 213, 188)
+
+            if board.piece_at(sq) is None:
+                pygame.draw.circle(
+                    screen,
+                    color,
+                    (square_center_x, square_center_y),
+                    square_size // 6,
+                )
+            else:
+                pygame.draw.circle(
+                    screen,
+                    color,
+                    (square_center_x, square_center_y),
+                    square_size // 2,
+                    width=border_width,
+                )
