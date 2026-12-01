@@ -19,10 +19,20 @@ en_passant_square = None
 
 
 def piece_at(sq):
+    if sq < 0 or sq > 63:
+        return None
+
     for name, bitboard in bitboards.items():
         if (bitboard >> sq) & 1:
             return name
     return None
+
+
+def occupied():
+    occupied_bb = 0
+    for name, bitboard in bitboards.items():
+        occupied_bb |= bitboard
+    return occupied_bb
 
 
 def color_at(sq):
@@ -162,6 +172,33 @@ def pawn_attacks(pawn, color, occupied, enemy, ep_bit):
     return attacks & 0xFFFFFFFFFFFFFFFF
 
 
+def rook_attacks(rook_bb, sq_pos, occupied):
+    attacks = 0
+    file = sq_pos % 8
+
+    for i in range(sq_pos + 8, 64, 8):
+        attacks |= 1 << i
+        if (occupied >> i) & 1:
+            break
+
+    for i in range(sq_pos - 8, -1, -8):
+        attacks |= 1 << i
+        if (occupied >> i) & 1:
+            break
+
+    for i in range(sq_pos + 1, sq_pos + 8 - file):
+        attacks |= 1 << i
+        if (occupied >> i) & 1:
+            break
+
+    for i in range(sq_pos - 1, sq_pos - file - 1, -1):
+        attacks |= 1 << i
+        if (occupied >> i) & 1:
+            break
+
+    return attacks
+
+
 def is_valid_move(from_sq, to_sq):
     piece = piece_at(from_sq)
     if piece is None:
@@ -184,6 +221,11 @@ def is_valid_move(from_sq, to_sq):
     if piece[1] == "P":
         pawn_color = color_at(from_sq)
         targets = pawn_attacks(1 << from_sq, pawn_color, own, enemy, ep_bit) & ~own
+        return (targets >> to_sq) & 1 == 1
+
+    if piece[1] == "R":
+        pawn_color = color_at(from_sq)
+        targets = rook_attacks(1 << from_sq, from_sq, occupied()) & ~own
         return (targets >> to_sq) & 1 == 1
 
     return True
